@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   DndContext, DragOverlay, MouseSensor, TouchSensor, closestCenter,
   useSensor, useSensors, type DragEndEvent,
@@ -11,45 +11,58 @@ import { X } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/admin-data";
 import { Btn } from "@/components/admin/ui";
-import type { Shoe } from "./shared";
 
-function Tile({ shoe, overlay }: { shoe: Shoe; overlay?: boolean }) {
+type Item = { _id: string; img: string | null };
+
+const BOX = "aspect-square select-none overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-100";
+
+function Img({ src }: { src: string | null }) {
+  return src ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt="" draggable={false} className="h-full w-full object-cover" />
+  ) : (
+    <span className="flex h-full w-full items-center justify-center text-xs text-neutral-400">No image</span>
+  );
+}
+
+function Tile({ shoe }: { shoe: Item }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: shoe._id });
   return (
     <div
-      ref={overlay ? undefined : setNodeRef}
-      style={overlay ? undefined : { transform: CSS.Transform.toString(transform), transition, touchAction: "manipulation" }}
-      {...(overlay ? {} : attributes)}
-      {...(overlay ? {} : listeners)}
-      className={`aspect-square cursor-grab select-none overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-100 ${
-        isDragging && !overlay ? "opacity-30" : ""
-      } ${overlay ? "scale-105 shadow-2xl" : ""}`}
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition, touchAction: "manipulation" }}
+      {...attributes}
+      {...listeners}
+      className={`${BOX} cursor-grab ${isDragging ? "opacity-30" : ""}`}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={shoe.img || ''} alt="" draggable={false} className="h-full w-full object-cover" />
+      <Img src={shoe.img} />
     </div>
   );
 }
 
 export default function ReorderGrid({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const [items, setItems] = useState<Shoe[] | null>(null);
+  const [items, setItems] = useState<Item[] | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), // long-press on mobile
   );
 
+  // Loads ALL shoes (the normal list API is capped at 50)
   useEffect(() => {
-    api<{ items: Shoe[] }>("/api/products?page=1&per=1000&status=all&label=all&q=")
-      .then((d) => setItems([...d.items].sort((a, b) => a.orderNumber - b.orderNumber)))
+    api<{ items: Item[] }>("/api/products/reorder")
+      .then((d) => setItems(d.items))
       .catch(() => {
         toast.error("Couldn't load products");
-        onClose();
+        closeRef.current();
       });
-  }, [onClose]);
+  }, []);
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     setActiveId(null);
@@ -80,7 +93,7 @@ export default function ReorderGrid({ onClose, onSaved }: { onClose: () => void;
     <div className="fixed inset-0 z-50 flex flex-col bg-white">
       <div className="flex items-center justify-between border-b border-neutral-200 px-4 py-3">
         <div>
-          <p className="font-extrabold tracking-tight">Arrange products</p>
+          <p className="font-extrabold tracking-tight">Arrange products{items && ` (${items.length})`}</p>
           <p className="text-xs text-neutral-500">Hold &amp; drag to reorder. First = shown first on the website.</p>
         </div>
         <div className="flex gap-2">
@@ -111,7 +124,13 @@ export default function ReorderGrid({ onClose, onSaved }: { onClose: () => void;
                 ))}
               </div>
             </SortableContext>
-            <DragOverlay>{active ? <Tile shoe={active} overlay /> : null}</DragOverlay>
+            <DragOverlay>
+              {active ? (
+                <div className={`${BOX} scale-105 shadow-2xl`}>
+                  <Img src={active.img} />
+                </div>
+              ) : null}
+            </DragOverlay>
           </DndContext>
         )}
       </div>
