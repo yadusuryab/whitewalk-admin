@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Pencil, Plus, Trash2, Video } from "lucide-react";
+import { ArrowUpDown, Layers, Pencil, Plus, Trash2, Video } from "lucide-react";
 import { toast } from "sonner";
 import { api, isPending, undoable, useDebounced, useList } from "@/lib/admin-data";
 import {
@@ -13,6 +13,8 @@ import {
 import { LABELS, OFFERS, type Shoe } from "@/components/admin/products/shared";
 
 const ProductEdit = dynamic(() => import("@/components/admin/products/product-edit"), { ssr: false });
+const BulkAdd = dynamic(() => import("@/components/admin/products/bulk-add"), { ssr: false });
+const ReorderGrid = dynamic(() => import("@/components/admin/products/reorder-grid"), { ssr: false });
 
 type Status = "all" | "active" | "off";
 type List = { total: number; items: Shoe[] };
@@ -36,6 +38,8 @@ export default function ProductsPage() {
   const [page, setPage] = useState(1);
   const [editId, setEditId] = useState<string | null>(null);
   const [full, setFull] = useState<Shoe | null>(null);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [reorderOpen, setReorderOpen] = useState(false);
   const q = useDebounced(search).trim().toLowerCase();
 
   const qs = new URLSearchParams({ page: String(page), per: String(perPage), q, status, label }).toString();
@@ -107,12 +111,22 @@ export default function ProductsPage() {
   return (
     <>
       <PageHead count={data && `${total} products`} title="Products.">
-        <Link href="/admin/products/new">
-          <Btn variant="primary" className="h-12">
-            <Plus className="h-4 w-4" />
-            <span className="hidden md:inline">Add shoe</span>
+        <div className="flex gap-2">
+          <Btn className="h-12" onClick={() => setReorderOpen(true)}>
+            <ArrowUpDown className="h-4 w-4" />
+            <span className="hidden md:inline">Arrange</span>
           </Btn>
-        </Link>
+          <Btn className="h-12" onClick={() => setBulkOpen(true)}>
+            <Layers className="h-4 w-4" />
+            <span className="hidden md:inline">Bulk add</span>
+          </Btn>
+          <Link href="/admin/products/new">
+            <Btn variant="primary" className="h-12">
+              <Plus className="h-4 w-4" />
+              <span className="hidden md:inline">Add shoe</span>
+            </Btn>
+          </Link>
+        </div>
       </PageHead>
 
       <div className="mt-6 flex flex-col gap-3 sm:mt-8">
@@ -198,6 +212,8 @@ export default function ProductsPage() {
       <Pager page={page} pages={pages} onPage={goto} />
 
       {full && <ProductEdit key={full._id} shoe={full} total={total} onSaved={refetch} onClose={() => setEditId(null)} />}
+      {bulkOpen && <BulkAdd onClose={() => setBulkOpen(false)} onDone={refetch} />}
+      {reorderOpen && <ReorderGrid onClose={() => setReorderOpen(false)} onSaved={refetch} />}
     </>
   );
 }
