@@ -24,7 +24,15 @@ const ids = (l: Item[]) => l.map((s) => s._id).join();
 function Img({ src }: { src: string | null }) {
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt="" draggable={false} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+    <img
+      src={src}
+      alt=""
+      draggable={false}
+      loading="lazy"
+      decoding="async"
+      className="pointer-events-none h-full w-full object-cover"
+      style={{ WebkitTouchCallout: "none", WebkitUserSelect: "none", userSelect: "none" }}
+    />
   ) : (
     <span className="flex h-full w-full items-center justify-center text-xs text-neutral-400">No image</span>
   );
@@ -50,9 +58,17 @@ function Tile({
     <div
       ref={setNodeRef}
       data-id={shoe._id}
-      style={{ transform: CSS.Transform.toString(transform), transition, touchAction: "manipulation" }}
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
+        touchAction: "manipulation",
+        WebkitTouchCallout: "none",
+        WebkitUserSelect: "none",
+        userSelect: "none",
+      }}
       {...attributes}
       {...listeners}
+      onContextMenu={(e) => e.preventDefault()}
       onClick={onTap}
       className={`${BOX} relative transition-shadow ${selectMode ? "cursor-pointer" : "cursor-grab"} ${
         isDragging || dimmed ? "opacity-30" : ""
@@ -61,12 +77,12 @@ function Tile({
       }`}
     >
       <Img src={shoe.img} />
-      <span className="absolute left-1.5 top-1.5 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-bold text-white">
+      <span className="pointer-events-none absolute left-1.5 top-1.5 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-bold text-white">
         {index + 1}
       </span>
       {selectMode && !placing && (
         <span
-          className={`absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full border-2 ${
+          className={`pointer-events-none absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full border-2 ${
             selected ? "border-blue-500 bg-blue-500 text-white" : "border-white bg-black/20"
           }`}
         >
@@ -104,7 +120,7 @@ export default function ReorderGrid({ onClose, onSaved }: { onClose: () => void;
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), // long-press on mobile
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 12 } }), // long-press on mobile
   );
 
   // Loads ALL shoes (the normal list API is capped at 50)
@@ -246,7 +262,6 @@ export default function ReorderGrid({ onClose, onSaved }: { onClose: () => void;
     setPlacing(false);
     scrollToId(picked[0]?._id);
   };
-  
 
   const moveTop = () => {
     const { picked, rest } = split();
@@ -363,11 +378,12 @@ export default function ReorderGrid({ onClose, onSaved }: { onClose: () => void;
   const groupDrag = !!activeId && selectMode && sel.size > 1 && sel.has(activeId);
   const showBar = selectMode && sel.size > 0;
 
+  // text-base (16px) stops iOS Safari auto-zoom on focus
   const numInput =
-    "h-10 w-16 rounded-xl border border-neutral-200 bg-white px-2 text-sm font-semibold outline-none focus:border-neutral-400";
+    "h-10 w-16 rounded-xl border border-neutral-200 bg-white px-2 text-base font-semibold outline-none focus:border-neutral-400";
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-white">
+    <div className="fixed inset-0 z-50 flex h-dvh flex-col bg-white">
       {/* Header */}
       <div className="flex items-center justify-between gap-3 border-b border-neutral-200 px-4 py-3">
         <div className="min-w-0">
@@ -443,7 +459,12 @@ export default function ReorderGrid({ onClose, onSaved }: { onClose: () => void;
       </div>
 
       {/* Grid */}
-      <div ref={scroller} className={`flex-1 overflow-y-auto p-4 ${showBar ? "pb-40" : "pb-24"}`}>
+      <div
+        ref={scroller}
+        className={`flex-1 overflow-y-auto overscroll-contain p-4 [-webkit-overflow-scrolling:touch] ${
+          showBar ? "pb-40" : "pb-24"
+        }`}
+      >
         {!items ? (
           <p className="text-sm text-neutral-500">Loading…</p>
         ) : (
